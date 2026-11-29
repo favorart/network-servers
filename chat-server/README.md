@@ -83,7 +83,7 @@ flowchart LR
 ## Tests
 
 - `tests/test_chat.c`: line splitting without sockets (one line, a partial line, many lines in one chunk, long lines in parts, a callback error), clearing the buffers, a broadcast that reaches every client, and a flush that closes a dead peer.
-- `tests/test_server.c`: the course scenarios against the real binary on a free port: connect, the count of accepted clients, reading one and many messages, no split of a message, disconnects, the greeting, echo, a broadcast to idle clients, and a broadcast after another client left.
+- `tests/test_server.c`: the course scenarios against the real binary on a free port: connect, the count of accepted clients, reading one and many messages, no split of a message, disconnects, the greeting, echo, a broadcast to idle clients, a broadcast after another client left, and a ping-pong conversation whose rounds must not wait for delayed ACKs (`TCP_NODELAY`).
 
 ```sh
 make test        # unit tests, then the integration test against build/chat-server
