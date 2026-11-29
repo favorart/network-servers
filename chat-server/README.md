@@ -92,14 +92,14 @@ make test SAN=1  # the same under ASan + UBSan, in build-san/
 
 ## Performance
 
-The p99 of about 41 ms is most likely not the server loop: the sockets keep Nagle's algorithm on (no `TCP_NODELAY`), so a small line can wait for the delayed ACK of the previous one (about 40 ms on Linux). With 16 clients each line is delivered 16 times, hence the high count of delivered lines.
+Each line is delivered to every client, hence the high count of delivered lines. Until v0.0.12 the client sockets kept Nagle's algorithm on: a short line waited for the delayed ACK of the previous one, and the p99 was 41 ms with 188 lines per second for 2 clients. With `TCP_NODELAY` the p99 is 44 µs; with 16 clients the throughput is lower than with Nagle (140 thousand lines per second instead of 185 thousand), since every line now goes out in its own packet.
 
 | Server | Scenario | Clients | Throughput, ops/s | p50, µs | p99, µs | Errors |
 |---|---|--:|--:|--:|--:|--:|
-| chat | line fan-out, delivered lines | 2 | 188 | 145 | 41027 | 0 |
-| chat | line fan-out, delivered lines | 16 | 184522 | 320 | 41077 | 0 |
+| chat | line fan-out, delivered lines | 2 | 130005 | 26 | 44 | 0 |
+| chat | line fan-out, delivered lines | 16 | 140321 | 155 | 226 | 0 |
 
-GitHub Actions `ubuntu-latest` runner, 3 s per scenario, measured by [bench/ns-bench.c](../bench/ns-bench.c) in [this CI run](https://github.com/favorart/network-servers/actions/runs/45077696898) (release v0.0.11). Shared runners are noisy: compare the rows with each other, not with your machine. `make bench` reruns it; every push to `main` keeps a fresh table in the `bench` job summary.
+GitHub Actions `ubuntu-latest` runner, 3 s per scenario, measured by [bench/ns-bench.c](../bench/ns-bench.c) in [this CI run](https://github.com/favorart/network-servers/actions/runs/46297511472) (release v0.0.12). Shared runners are noisy: compare the rows with each other, not with your machine. `make bench` reruns it; every push to `main` keeps a fresh table in the `bench` job summary.
 
 ## Bugs fixed in 2026
 
@@ -108,6 +108,7 @@ GitHub Actions `ubuntu-latest` runner, 3 s per scenario, measured by [bench/ns-b
 - Clearing both buffers at once cleared nothing, partial sends lost data, and `EPOLLOUT` did not send the rest.
 - A disconnect was missed after a stale `EAGAIN`, leaving dead clients in the table.
 - The server had no clean stop on SIGINT or SIGTERM; the client did not compile at all (it used an undefined buffer size).
+- Found by the benchmark, not the tests: without `TCP_NODELAY` a short line waited about 40 ms for the delayed ACK of the previous one (p99 41 ms); a ping-pong test now guards it.
 
 ## Limitations
 
