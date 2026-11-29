@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/types.h>
 #include <sys/epoll.h>
 #include <unistd.h>
@@ -377,6 +378,10 @@ int chat_server_run(int port)
                 int SlaveSocket;
                 while ((SlaveSocket = accept(MasterSocket, 0, 0)) != -1) {
                     set_nonblock(SlaveSocket);
+                    /* Chat lines are short: send each one at once instead of letting Nagle's
+                     * algorithm hold it until the previous one is acknowledged (~40 ms) */
+                    int nodelay = 1;
+                    setsockopt(SlaveSocket, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
                     if (messager_connection_accept(Users, EPoll, SlaveSocket)) {
                         fprintf(stderr, "%s\n", strerror(errno));
                         was_fail = true;

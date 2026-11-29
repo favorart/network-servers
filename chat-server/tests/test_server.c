@@ -11,6 +11,7 @@
 #include <sys/wait.h>
 #include <sys/time.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <signal.h>
 #include <unistd.h>
@@ -380,6 +381,42 @@ static void test_broadcast_after_disconnect(void** state)
     close(c3);
 }
 
+/** Regression: with Nagle's algorithm on the server sockets a short line sent while the previous
+ * one was not yet acknowledged waited for the client's delayed ACK (about 40 ms on Linux);
+ * with TCP_NODELAY every line leaves at once. */
+static void test_short_lines_not_delayed(void** state)
+{
+    struct server* srv = *state;
+    int a = new_client(srv);
+    int b = new_client(srv);
+    expect_line(a, "Welcome\n");
+    expect_line(b, "Welcome\n");
+    int one = 1; /* the clients must not delay anything themselves */
+    assert_int_equal(setsockopt(a, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one)), 0);
+    assert_int_equal(setsockopt(b, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one)), 0);
+
+    /* A conversation: a says ping, b answers pong as soon as it sees ping. Both clients read and
+     * write, so their kernels delay ACKs to piggyback them on data, and the server sends a its own
+     * ping and then b's pong while the ping may still be unacknowledged. */
+    long worst = 0;
+    for (int i = 0; i < 30; ++i) {
+        long started = now_ms();
+        send_str(a, "ping\n");
+        expect_line(b, "ping\n");
+        send_str(b, "pong\n");
+        expect_line(a, "ping\n");
+        expect_line(a, "pong\n");
+        expect_line(b, "pong\n");
+        long took = now_ms() - started;
+        if (took > worst)
+            worst = took;
+    }
+    print_message("worst round: %ld ms\n", worst);
+    assert_true(worst < 20);
+    close(a);
+    close(b);
+}
+
 int main(void)
 {
 #define T(f) cmocka_unit_test_setup_teardown(f, start_server, stop_server)
@@ -395,6 +432,7 @@ int main(void)
         T(test_echo),
         T(test_broadcast),
         T(test_broadcast_after_disconnect),
+        T(test_short_lines_not_delayed),
     };
 #undef T
     return cmocka_run_group_tests(tests, NULL, NULL);
