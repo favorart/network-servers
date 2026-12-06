@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/favorart/network-servers/actions/workflows/ci.yml/badge.svg)](https://github.com/favorart/network-servers/actions/workflows/ci.yml)
 
-Six small Linux network servers in C and C++, written in 2015 as homework for the Technosphere (Mail.Ru Group) course and brought into shape in 2026: one build, 145 unit and integration tests, every test also under ASan + UBSan in CI.
+Six small Linux network servers in C and C++, written in 2015 as homework for the Technosphere (Mail.Ru Group) course and brought into shape in 2026: one build, 146 unit and integration tests, every test also under ASan + UBSan in CI.
 
 | Server | Language | I/O model | What it does |
 |---|---|---|---|
